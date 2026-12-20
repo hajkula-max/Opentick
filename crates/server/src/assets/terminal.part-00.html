@@ -25,7 +25,7 @@ header::-webkit-scrollbar{display:none}
 .sym{position:relative}
 .sym-btn{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:5px;font-weight:700;color:#fff;white-space:nowrap}
 .sym-btn:hover{background:var(--panel2)}
-.menu{position:absolute;top:calc(100% + 4px);left:0;background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:4px;z-index:50;min-width:230px;box-shadow:0 12px 30px #000a;display:none}
+.menu{position:fixed;top:0;left:0;background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:4px;z-index:50;min-width:230px;box-shadow:0 12px 30px #000a;display:none}
 .menu.open{display:block}
 .menu .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px;border-radius:5px;cursor:pointer;white-space:nowrap}
 .menu .row:hover{background:#ffffff0d}
@@ -1008,4 +1008,4 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
         const id = m.inst.id;
         if (d.e === 'aggTrade') { m.last = +d.p; this.vol[id] += +d.q; this.lastTrade[id] = Date.now(); }
         else if (d.e === '24hrMiniTicker') { const o = +d.o; if (o > 0) this.change[id] = ((+d.c - o) / o) * 100; if (!this.lastTrade[id]) m.last = +d.c; }
-        else if (d.b !== undefin
+        else if (d.b !== undefined && d.a !== unde

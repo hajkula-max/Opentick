@@ -25,7 +25,7 @@ header::-webkit-scrollbar{display:none}
 .sym{position:relative}
 .sym-btn{display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:5px;font-weight:700;color:#fff;white-space:nowrap}
 .sym-btn:hover{background:var(--panel2)}
-.menu{position:absolute;top:calc(100% + 4px);left:0;background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:4px;z-index:50;min-width:230px;box-shadow:0 12px 30px #000a;display:none}
+.menu{position:fixed;top:0;left:0;background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:4px;z-index:50;min-width:230px;box-shadow:0 12px 30px #000a;display:none}
 .menu.open{display:block}
 .menu .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px;border-radius:5px;cursor:pointer;white-space:nowrap}
 .menu .row:hover{background:#ffffff0d}
@@ -1161,11 +1161,20 @@ function renderSymMenu() {
   $('symMenu').innerHTML = S.instruments.map((i) => { const q = S.quotes[i.id] || {};
     return `<div class="row" data-id="${i.id}"><b>${esc(i.symbol)}</b><span class="mono">${fp(q.last, decimals(i.tick))}</span><span class="mono ${sgn(q.change24h)}">${(q.change24h || 0).toFixed(2)}%</span></div>`; }).join('');
 }
-$('symBtn').onclick = (e) => { e.stopPropagation(); renderSymMenu(); $('symMenu').classList.toggle('open'); $('indMenu').classList.remove('open'); };
+function toggleMenu(menu, btn) {
+  if (!menu.classList.toggle('open')) return;
+  const r = btn.getBoundingClientRect();
+  menu.style.top = `${r.bottom + 4}px`;
+  menu.style.left = `${Math.max(4, Math.min(r.left, innerWidth - menu.offsetWidth - 4))}px`;
+}
+const closeMenus = () => { $('symMenu').classList.remove('open'); $('indMenu').classList.remove('open'); };
+$('symBtn').onclick = (e) => { e.stopPropagation(); renderSymMenu(); $('indMenu').classList.remove('open'); toggleMenu($('symMenu'), $('symBtn')); };
 $('symMenu').onclick = (e) => { const r = e.target.closest('.row'); if (r) selectSymbol(+r.dataset.id); };
-$('indBtn').onclick = (e) => { e.stopPropagation(); renderIndMenu(); const r = $('indBtn').getBoundingClientRect(); $('indMenu').style.top = `${r.bottom + 4}px`; $('indMenu').style.left = `${r.left}px`; $('indMenu').classList.toggle('open'); $('symMenu').classList.remove('open'); };
+$('indBtn').onclick = (e) => { e.stopPropagation(); renderIndMenu(); $('symMenu').classList.remove('open'); toggleMenu($('indMenu'), $('indBtn')); };
 $('indMenu').onclick = (e) => e.stopPropagation();
-document.addEventListener('click', () => { $('symMenu').classList.remove('open'); $('indMenu').classList.remove('open'); });
+document.addEventListener('click', closeMenus);
+addEventListener('resize', closeMenus);
+document.querySelector('header').addEventListener('scroll', closeMenus);
 function renderIndMenu() {
   const num = (k, f, v, min, max, step = 1) => `<input type="number" data-k="${k}" data-f="${f}" value="${v}" min="${min}" max="${max}" step="${step}">`;
   $('indMenu').innerHTML = Object.entries(S.ind).map(([k, o]) => `<label><input type="checkbox" data-k="${k}" ${o.on ? 'checked' : ''}>${o.color ? `<span class="swatch" style="background:${o.color}"></span>` : ''}${esc(o.name)}
