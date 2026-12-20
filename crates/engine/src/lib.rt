@@ -19,7 +19,7 @@ pub const DEFAULT_LEVERAGE: i64 = 10;
 /// How many fills and closed trades the engine keeps.
 pub const HISTORY_LIMIT: usize = 500;
 
-#[derive(Copy, Clone, PartialEq, Eq)]
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum EngineError {
     InvalidQuantity,
     InvalidPrice,

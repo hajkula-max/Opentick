@@ -25,7 +25,15 @@ use opentick_replay::{ReplayController, ReplayState};
 use opentick_series::{CandleSeries, find_bar_index, resample, tail};
 use opentick_types::{Candle, Instrument, OrderKind, PRICE_SCALE, Side, Timeframe};
 
-const TERMINAL_HTML: &str = include_str!("assets/terminal.html");
+const TERMINAL_HTML_0: &str = include_str!("assets/terminal.part-00.html");
+const TERMINAL_HTML_1: &str = include_str!("assets/terminal.part-01.html");
+
+fn terminal_html() -> String {
+    let mut html = String::with_capacity(TERMINAL_HTML_0.len() + TERMINAL_HTML_1.len());
+    html.push_str(TERMINAL_HTML_0);
+    html.push_str(TERMINAL_HTML_1);
+    html
+}
 
 /// One-minute history kept in memory: 30 days.
 const HISTORY_MINUTES: usize = 30 * 1_440;
@@ -517,12 +525,12 @@ fn handle_stream(mut stream: TcpStream, shared: Arc<Mutex<AppState>>) {
         return;
     }
     let mut last_seq: u64 = {
-        let guard = shared.lock();
+        let guard = shared.lock().unwrap();
         guard.next_seq - 1
     };
     loop {
         let payload = {
-            let guard = shared.lock();
+            let guard = shared.lock().unwrap();
             let st: &AppState = &*guard;
             let mut s = String::with_capacity(1024);
             s.push_str("{\"t\":");
@@ -575,7 +583,8 @@ fn handle_client(mut stream: TcpStream, shared: Arc<Mutex<AppState>>) {
     let q = req.query.as_str();
 
     if is_get && (path == "/" || path == "/index.html") {
-        return http::write_response(&mut stream, "200 OK", "text/html; charset=utf-8", TERMINAL_HTML);
+        let html = terminal_html();
+        return http::write_response(&mut stream, "200 OK", "text/html; charset=utf-8", &html);
     }
     if is_get && path == "/api/stream" {
         return handle_stream(stream, shared);
@@ -584,7 +593,7 @@ fn handle_client(mut stream: TcpStream, shared: Arc<Mutex<AppState>>) {
         return http::write_json(&mut stream, "{\"ok\":true,\"name\":\"opentick\",\"server\":\"native\"}");
     }
 
-    let mut guard = shared.lock();
+    let mut guard = shared.lock().unwrap();
     let st: &mut AppState = &mut *guard;
     match (is_get, is_post, path) {
         (true, _, "/api/instruments") => handle_instruments(&mut stream, st),
@@ -716,7 +725,7 @@ fn main() {
         loop {
             thread::sleep(Duration::from_millis(TICK_MS));
             let t_ms = now_ms();
-            let mut guard = ticker_state.lock();
+            let mut guard = ticker_state.lock().unwrap();
             tick(&mut *guard, t_ms);
         }
     });

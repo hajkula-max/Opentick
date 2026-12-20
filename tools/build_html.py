@@ -14,3 +14,15 @@ for out in (root / "crates" / "server" / "src" / "assets" / "terminal.html", roo
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(page)
     print(f"wrote {out.relative_to(root)} ({len(page.encode()) / 1024:.1f} KB)")
+
+# Rattle's theorem checker limits one embedded string to 65,536 scalars.
+asset_dir = root / "crates" / "server" / "src" / "assets"
+part_size = 61_000
+parts = [page[i : i + part_size] for i in range(0, len(page), part_size)]
+part_paths = [asset_dir / f"terminal.part-{i:02}.html" for i in range(len(parts))]
+for stale in asset_dir.glob("terminal.part-*.html"):
+    if stale not in part_paths:
+        stale.unlink()
+for path, part in zip(part_paths, parts):
+    path.write_text(part)
+    print(f"wrote {path.relative_to(root)} ({len(part)} scalars)")

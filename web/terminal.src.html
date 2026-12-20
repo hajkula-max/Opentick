@@ -330,7 +330,7 @@ function renderSymMenu() {
 }
 $('symBtn').onclick = (e) => { e.stopPropagation(); renderSymMenu(); $('symMenu').classList.toggle('open'); $('indMenu').classList.remove('open'); };
 $('symMenu').onclick = (e) => { const r = e.target.closest('.row'); if (r) selectSymbol(+r.dataset.id); };
-$('indBtn').onclick = (e) => { e.stopPropagation(); renderIndMenu(); $('indMenu').classList.toggle('open'); $('symMenu').classList.remove('open'); };
+$('indBtn').onclick = (e) => { e.stopPropagation(); renderIndMenu(); const r = $('indBtn').getBoundingClientRect(); $('indMenu').style.top = `${r.bottom + 4}px`; $('indMenu').style.left = `${r.left}px`; $('indMenu').classList.toggle('open'); $('symMenu').classList.remove('open'); };
 $('indMenu').onclick = (e) => e.stopPropagation();
 document.addEventListener('click', () => { $('symMenu').classList.remove('open'); $('indMenu').classList.remove('open'); });
 function renderIndMenu() {
