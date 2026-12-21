@@ -1,7 +1,7 @@
 ---
 id: RFC-0001
 title: "Nadaraya-Watson Rational Quadratic Kernel Indicator"
-status: Draft
+status: Accepted
 author: "@hajkula-max"
 reviewers: ["@hajkula-max"]
 created: 2026-12-21

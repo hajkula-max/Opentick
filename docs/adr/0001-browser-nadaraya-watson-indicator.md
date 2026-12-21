@@ -1,12 +1,12 @@
 ---
 id: ADR-0001
 title: "Run Nadaraya-Watson as a Browser Built-in"
-status: Proposed
+status: Accepted
 date: 2026-12-21
 deciders: ["@hajkula-max"]
 source_rfc: "../rfcs/0001-nadaraya-watson-rqk-indicator.md"
 rfc_pr: "https://github.com/hajkula-max/Opentick/pull/2"
-adr_pr: "#TBD"
+adr_pr: "https://github.com/hajkula-max/Opentick/pull/3"
 ---
 
 # ADR-0001: Run Nadaraya-Watson as a Browser Built-in
