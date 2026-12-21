@@ -13,7 +13,7 @@ page = src.replace(marker, "<script>\n" + engine + "</script>")
 
 # Rattle's theorem checker limits one embedded string to 65,536 scalars.
 asset_dir = root / "crates" / "server" / "src" / "assets"
-part_size = 61_000
+part_size = 64_000
 parts = [page[i : i + part_size] for i in range(0, len(page), part_size)]
 if len(parts) > 2:
     raise ValueError("terminal page exceeds the two embedded chunks; update terminal_html() in main.rt")
