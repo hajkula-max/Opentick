@@ -8,7 +8,7 @@ created: 2026-12-21
 updated: 2026-12-21
 rfc_pr: "https://github.com/hajkula-max/Opentick/pull/2"
 adrs: ["../adr/0001-browser-nadaraya-watson-indicator.md"]
-spec: ""
+spec: "../specs/0001-nadaraya-watson-rqk-indicator-spec.md"
 ---
 
 # RFC-0001: Nadaraya-Watson Rational Quadratic Kernel Indicator
