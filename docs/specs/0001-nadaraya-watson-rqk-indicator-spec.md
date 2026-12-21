@@ -109,13 +109,15 @@ The menu exposes the one indicator as a built-in toggle with settings for source
 | 1 | `UPDATE` | `web/engine.js` | Implement pure bounded kernel calculation, source derivation, per-point color metadata, validation, and `OT` export. |
 | 2 | `UPDATE` | `web/engine.test.mjs` | Add deterministic formula, settings-boundary, missing-history, source-selection, color, and prefix-invariance tests. |
 | 3 | `UPDATE` | `web/terminal.src.html` | Add built-in menu/settings, local persistence, timestamp/color mapping, overlay drawing and autoscale integration. Keep existing indicators unchanged. |
-| 4 | `GENERATE` | `docs/index.html`, `crates/server/src/assets/terminal.html`, `crates/server/src/assets/terminal.part-00.html`, `crates/server/src/assets/terminal.part-01.html` | Regenerate static GitHub Pages and embedded server pages with `python3 tools/build_html.py`; do not hand-edit outputs. |
+| 4 | `UPDATE` | `tools/build_html.py` | Raise the per-part size from 61,000 to 64,000 characters; retain the two-part limit. Do not alter `main.rt` because the output remains within two parts. |
+| 5 | `GENERATE` | `docs/index.html`, `crates/server/src/assets/terminal.html`, `crates/server/src/assets/terminal.part-00.html`, `crates/server/src/assets/terminal.part-01.html` | Regenerate static GitHub Pages and embedded server pages with `python3 tools/build_html.py`; do not hand-edit outputs. |
 
-Do not change `crates/indicators`, server APIs, `tools/build_html.py`, or add a Pine interpreter unless a separate approved spec changes this scope.
+Do not change `crates/indicators`, server APIs, or add a Pine interpreter unless a separate approved spec changes this scope. The approved build-capacity adjustment is limited to `tools/build_html.py`: increase the per-part size from 61,000 to 64,000 characters, retaining the existing two-part limit. The generated page remains below the 128,000-character aggregate capacity and each part remains below the 65,536-character server limit, so `crates/server/src/main.rt` does not change.
 
 ## 7. Testing & Rollout Plan
 
 * **Unit & Integration Tests:**
+  * Verify the build generator uses 64,000-character parts, still emits exactly two embedded parts for this terminal page, and that neither part exceeds the 65,536-character server limit; verify `main.rt` remains unchanged.
   * Compare output against a separately calculated reference fixture using the exact rational-quadratic formula and inclusive `0..x0+1` offset loop.
   * Verify defaults, minimum/maximum values, invalid settings, each supported source series, and derived series.
   * Verify constant, increasing, decreasing, and gapped inputs; first valid output; all values finite when valid; null values break lines.
