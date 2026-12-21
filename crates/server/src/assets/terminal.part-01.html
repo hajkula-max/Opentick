@@ -1,7 +1,4 @@
-fined) this.book[id] = { bid: +d.b, ask: +d.a };
-      };
-      ws.onclose = () => { if (!this.closed) this.reconnect = setTimeout(() => this.openStream(), 3000); };
-      ws.onerror = () => { try { ws.close(); } catch (_) { /* closing anyway */ } };
+atch (_) { /* closing anyway */ } };
     }
     nextPrice(m) {
       const id = m.inst.id, vol = this.vol[id];
@@ -76,7 +73,7 @@ fined) this.book[id] = { bid: +d.b, ask: +d.a };
   }
 
   const OT = {
-    SCALE, TF_SECS, INSTRUMENTS, resample, findBarIndex, ingestTick, sma, ema, rsi, macd, bollinger, atr, stochastic, vwap,
+    SCALE, TF_SECS, INSTRUMENTS, resample, findBarIndex, ingestTick, sma, ema, rsi, macd, bollinger, atr, stochastic, vwap, nadarayaWatson,
     notional, pnlMicro, feeMicro, toMicro, fromMicro, PaperEngine, EngineError, syntheticBook, linePriceAt, evaluateAlerts,
     Replay, minuteHistory, dailyHistory, LocalBackend, LiveBackend, ingestAligned, RemoteBackend, connect,
   };
@@ -99,6 +96,7 @@ const IND_DEFAULT = {
   bb: { on: false, p: 20, k: 2, color: '#60a5fa', name: 'Bollinger Bands' }, vwap: { on: false, color: '#c084fc', name: 'VWAP' },
   vol: { on: true, name: 'Volume' }, rsi: { on: true, p: 14, color: '#a78bfa', name: 'RSI' }, macd: { on: false, color: '#38bdf8', name: 'MACD (12, 26, 9)' },
   stoch: { on: false, p: 14, d: 3, color: '#f472b6', name: 'Stochastic' }, atr: { on: false, p: 14, color: '#fb923c', name: 'ATR' },
+  nw: { on: false, source: 'close', h: 8, r: 8, x0: 25, smoothColors: false, lag: 2, bullishColor: '#3AFF17', bearishColor: '#FD1707', name: 'Nadaraya-Watson RQK' },
 };
 const S = {
   be: null, instruments: [], quotes: {}, symbol: store.get('symbol', 1), tf: store.get('tf', '15m'), data: null,
@@ -107,6 +105,17 @@ const S = {
   selected: null, draft: null, hover: null, side: 'LONG', kind: 'MARKET', pickReplay: false, measure: null,
 };
 for (const k of Object.keys(IND_DEFAULT)) S.ind[k] = Object.assign({}, IND_DEFAULT[k], S.ind[k] || {});
+const nwDefaults = IND_DEFAULT.nw;
+const savedNw = S.ind.nw;
+if (typeof savedNw.on !== 'boolean') savedNw.on = nwDefaults.on;
+if (!['open', 'high', 'low', 'close', 'hl2', 'hlc3', 'ohlc4'].includes(savedNw.source)) savedNw.source = nwDefaults.source;
+for (const [k, min, max, step] of [['h', 3, 50], ['r', 0.25, 25, 0.25], ['x0', 5, 25], ['lag', 1, 2]]) {
+  const v = savedNw[k];
+  if (!Number.isFinite(v) || v < min || v > max || (k === 'x0' || k === 'lag') && !Number.isInteger(v) || step && Math.abs(v / step - Math.round(v / step)) > 1e-9) savedNw[k] = nwDefaults[k];
+}
+if (savedNw.lag >= savedNw.h) savedNw.lag = nwDefaults.lag;
+if (typeof savedNw.smoothColors !== 'boolean') savedNw.smoothColors = nwDefaults.smoothColors;
+for (const k of ['bullishColor', 'bearishColor']) if (!/^#[0-9a-fA-F]{6}$/.test(savedNw[k] || '')) savedNw[k] = nwDefaults[k];
 
 // ---------- formatting ----------
 const inst = () => S.instruments.find((i) => i.id === S.symbol) || { symbol: '—', tick: 0.01 };
@@ -167,11 +176,21 @@ addEventListener('resize', closeMenus);
 document.querySelector('header').addEventListener('scroll', closeMenus);
 function renderIndMenu() {
   const num = (k, f, v, min, max, step = 1) => `<input type="number" data-k="${k}" data-f="${f}" value="${v}" min="${min}" max="${max}" step="${step}">`;
-  $('indMenu').innerHTML = Object.entries(S.ind).map(([k, o]) => `<label><input type="checkbox" data-k="${k}" ${o.on ? 'checked' : ''}>${o.color ? `<span class="swatch" style="background:${o.color}"></span>` : ''}${esc(o.name)}
-    ${o.p != null ? num(k, 'p', o.p, 1, 500) : ''}${k === 'bb' ? num(k, 'k', o.k, 0.5, 5, 0.5) : ''}${k === 'stoch' ? num(k, 'd', o.d, 1, 50) : ''}</label>`).join('');
-  $('indMenu').querySelectorAll('input').forEach((el) => el.onchange = () => {
+  const nw = S.ind.nw;
+  $('indMenu').innerHTML = Object.entries(S.ind).filter(([k]) => k !== 'nw').map(([k, o]) => `<label><input type="checkbox" data-k="${k}" ${o.on ? 'checked' : ''}>${o.color ? `<span class="swatch" style="background:${o.color}"></span>` : ''}${esc(o.name)}
+    ${o.p != null ? num(k, 'p', o.p, 1, 500) : ''}${k === 'bb' ? num(k, 'k', o.k, 0.5, 5, 0.5) : ''}${k === 'stoch' ? num(k, 'd', o.d, 1, 50) : ''}</label>`).join('')
+    + `<label><input type="checkbox" data-k="nw" ${nw.on ? 'checked' : ''}>${esc(nw.name)}</label>
+    <label>Source <select data-k="nw" data-f="source">${['open','high','low','close','hl2','hlc3','ohlc4'].map((v) => `<option ${nw.source === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <label>Bandwidth h ${num('nw','h',nw.h,3,50,0.25)}<span>RQ r ${num('nw','r',nw.r,0.25,25,0.25)}</span></label>
+    <label>Window x0 ${num('nw','x0',nw.x0,5,25)}<span>Color lag ${num('nw','lag',nw.lag,1,2)}</span></label>
+    <label><input type="checkbox" data-k="nw" data-f="smoothColors" ${nw.smoothColors ? 'checked' : ''}>Smooth colors</label>
+    <label>Bullish <input type="color" data-k="nw" data-f="bullishColor" value="${nw.bullishColor}"> Bearish <input type="color" data-k="nw" data-f="bearishColor" value="${nw.bearishColor}"></label>`;
+  $('indMenu').querySelectorAll('input,select').forEach((el) => el.onchange = () => {
     const o = S.ind[el.dataset.k];
-    if (el.type === 'checkbox') o.on = el.checked; else { const v = parseFloat(el.value); if (isFinite(v) && v > 0) o[el.dataset.f] = v; }
+    if (el.type === 'checkbox') { if (el.dataset.f) o[el.dataset.f] = el.checked; else o.on = el.checked; }
+    else if (el.tagName === 'SELECT' || el.type === 'color') o[el.dataset.f] = el.value;
+    else { const v = parseFloat(el.value); if (isFinite(v) && v >= +el.min && v <= +el.max) o[el.dataset.f] = v; }
+    if (o === S.ind.nw && o.lag >= o.h) o.lag = 2;
     store.set('ind', S.ind); loadCandles();
   });
 }
@@ -223,6 +242,8 @@ async function loadCandles() {
     S.data = d;
     S.maps = {};
     for (const k of ['sma', 'ema', 'bbUpper', 'bbMiddle', 'bbLower', 'vwap', 'rsi', 'macd', 'macdSignal', 'macdHist', 'atr', 'stochK', 'stochD']) S.maps[k] = new Map((d[k] || []).map((p) => [p.t, p.v]));
+    S.nwPoints = I.nw.on ? OT.nadarayaWatson(d.candles, I.nw) : [];
+    S.nwMap = new Map(S.nwPoints.map((p) => [p.t, p]));
     draw();
   } catch (e) { toast('Could not load candles', e.message, 'err'); }
 }
@@ -300,6 +321,7 @@ function paint() {
   let ph = -Infinity, pl = Infinity;
   for (let i = lo; i <= hi; i++) { if (b[i].h > ph) ph = b[i].h; if (b[i].l < pl) pl = b[i].l; }
   if (S.ind.bb.on) for (let i = lo; i <= hi; i++) { const u = S.maps.bbUpper.get(b[i].t), l = S.maps.bbLower.get(b[i].t); if (u > ph) ph = u; if (l < pl) pl = l; }
+  if (S.ind.nw.on) for (let i = lo; i <= hi; i++) { const v = S.nwMap && S.nwMap.get(b[i].t)?.v; if (v != null && isFinite(v)) { if (v > ph) ph = v; if (v < pl) pl = v; } }
   if (!isFinite(ph)) { ph = 1; pl = 0; }
   const pad = (ph - pl) * 0.06 || ph * 0.01 || 1;
   yScale = { hi: ph + pad, lo: pl - pad, top: main.y, h: main.h };
@@ -356,6 +378,15 @@ function paint() {
   if (S.ind.sma.on) series('sma', S.ind.sma.color);
   if (S.ind.ema.on) series('ema', S.ind.ema.color);
   if (S.ind.vwap.on) series('vwap', S.ind.vwap.color);
+  if (S.ind.nw.on && S.nwMap) {
+    ctx.lineWidth = 1.6; ctx.setLineDash([]); ctx.beginPath(); let prev = null;
+    for (let i = lo; i <= hi; i++) {
+      const p = S.nwMap.get(b[i].t);
+      if (!p || p.v == null) { prev = null; continue; }
+      if (prev) { ctx.strokeStyle = p.color; ctx.beginPath(); ctx.moveTo(xOf(i - 1), yOf(prev.v)); ctx.lineTo(xOf(i), yOf(p.v)); ctx.stroke(); }
+      prev = p;
+    }
+  }
   paintTradeLines(d);
   paintDrawings();
   ctx.restore();

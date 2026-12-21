@@ -12,6 +12,47 @@ const ramp = (n) => Array.from({ length: n }, (_, i) => {
   return { t: 1700000100 + i * 60, o: p, h: p + 1, l: p - 1, c: p + 0.2, v: 50 };
 });
 
+test('Nadaraya-Watson uses inclusive causal windows and returns timestamp-aligned nulls', () => {
+  const candles = ramp(10);
+  const points = OT.nadarayaWatson(candles, { h: 3, r: 8, x0: 5, lag: 2 });
+  assert.deepEqual(points.map((p) => p.t), candles.map((c) => c.t));
+  assert.ok(points.slice(0, 6).every((p) => p.v === null && p.color === undefined));
+  const weights = Array.from({ length: 7 }, (_, i) => (1 + i * i / (2 * 8 * 3 * 3)) ** -8);
+  const expected = weights.reduce((sum, w, i) => sum + w * candles[6 - i].c, 0) / weights.reduce((sum, w) => sum + w, 0);
+  assert.ok(Math.abs(points[6].v - expected) < 1e-12);
+  assert.equal(points[6].color, '#FD1707');
+  assert.equal(points[7].color, '#3AFF17');
+  assert.deepEqual(OT.nadarayaWatson(candles.slice(0, 7), { h: 3, r: 8, x0: 5, lag: 2 }), points.slice(0, 7));
+});
+
+test('Nadaraya-Watson derives all OHLC sources and breaks on missing history', () => {
+  const candles = ramp(12).map((c) => ({ ...c, o: 10, h: 20, l: 2, c: 14 }));
+  const expected = { open: 10, high: 20, low: 2, close: 14, hl2: 11, hlc3: 12, ohlc4: 11.5 };
+  for (const [source, value] of Object.entries(expected)) {
+    const points = OT.nadarayaWatson(candles, { source, x0: 5 });
+    assert.ok(Math.abs(points[6].v - value) < 1e-12, source);
+  }
+  candles[4].c = NaN;
+  const gapped = OT.nadarayaWatson(candles, { source: 'close', x0: 5 });
+  assert.ok(gapped.slice(0, 8).every((p) => p.v === null));
+  assert.ok(Math.abs(gapped[11].v - 14) < 1e-12);
+});
+
+test('Nadaraya-Watson smooth colors and maximum window', () => {
+  const candles = ramp(1500);
+  const points = OT.nadarayaWatson(candles, { x0: 25, smoothColors: true, lag: 2 });
+  assert.equal(points.length, 1500);
+  assert.equal(points[26].color, '#3AFF17');
+  assert.ok(points.slice(27).every((p) => Number.isFinite(p.v) && p.color === '#3AFF17'));
+  assert.throws(() => OT.nadarayaWatson(candles, { r: 8.1 }), RangeError);
+});
+
+test('Nadaraya-Watson validates options and candle limit', () => {
+  assert.throws(() => OT.nadarayaWatson([], { h: 2 }), RangeError);
+  assert.throws(() => OT.nadarayaWatson([], { source: 'volume' }), TypeError);
+  assert.throws(() => OT.nadarayaWatson(Array.from({ length: 1501 }, () => ({}))), RangeError);
+});
+
 test('indicator lengths', () => {
   const b = ramp(60);
   assert.equal(OT.sma(b, 10).length, 51);

@@ -448,6 +448,51 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
     return out;
   }
 
+  function nadarayaWatson(candles, options = {}) {
+    if (!Array.isArray(candles)) throw new TypeError('candles must be an array');
+    if (candles.length > 1500) throw new RangeError('at most 1500 candles are supported');
+    if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('options must be an object');
+    const defaults = { source: 'close', h: 8, r: 8, x0: 25, smoothColors: false, lag: 2, bullishColor: '#3AFF17', bearishColor: '#FD1707' };
+    const o = Object.assign({}, defaults, options);
+    if (!['open', 'high', 'low', 'close', 'hl2', 'hlc3', 'ohlc4'].includes(o.source)) throw new TypeError('invalid source');
+    if (!Number.isFinite(o.h) || o.h < 3 || o.h > 50) throw new RangeError('h must be between 3 and 50');
+    if (!Number.isFinite(o.r) || o.r < 0.25 || o.r > 25 || Math.abs(o.r * 4 - Math.round(o.r * 4)) > 1e-9) throw new RangeError('r must be a quarter-step between 0.25 and 25');
+    if (!Number.isInteger(o.x0) || o.x0 < 5 || o.x0 > 25) throw new RangeError('x0 must be an integer between 5 and 25');
+    if (typeof o.smoothColors !== 'boolean') throw new TypeError('smoothColors must be boolean');
+    if (!Number.isInteger(o.lag) || o.lag < 1 || o.lag > 2 || o.lag >= o.h) throw new RangeError('lag must be 1 or 2 and less than h');
+    for (const key of ['bullishColor', 'bearishColor']) if (typeof o[key] !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(o[key])) throw new TypeError(`${key} must be #RRGGBB`);
+    const sample = (c) => {
+      if (!c) return NaN;
+      if (o.source === 'hl2') return (c.h + c.l) / 2;
+      if (o.source === 'hlc3') return (c.h + c.l + c.c) / 3;
+      if (o.source === 'ohlc4') return (c.o + c.h + c.l + c.c) / 4;
+      return c[o.source === 'close' ? 'c' : o.source[0]];
+    };
+    const estimate = (end, h) => {
+      let weighted = 0, total = 0;
+      for (let i = 0; i <= o.x0 + 1; i++) {
+        const v = sample(candles[end - i]);
+        if (!Number.isFinite(v)) return null;
+        const w = (1 + i * i / (2 * o.r * h * h)) ** -o.r;
+        weighted += v * w; total += w;
+      }
+      const v = weighted / total;
+      return Number.isFinite(v) ? v : null;
+    };
+    const out = [];
+    let previous = null;
+    for (let i = 0; i < candles.length; i++) {
+      const value = estimate(i, o.h);
+      const smooth = o.smoothColors && value !== null ? estimate(i, o.h - o.lag) : null;
+      const color = value === null || (o.smoothColors && smooth === null) ? undefined
+        : o.smoothColors ? (smooth > value ? o.bullishColor : o.bearishColor)
+          : (previous !== null && value > previous ? o.bullishColor : o.bearishColor);
+      out.push({ t: candles[i] && candles[i].t, v: value, ...(color ? { color } : {}) });
+      previous = value;
+    }
+    return out;
+  }
+
   // ---------- money ----------
   const big = BigInt;
   const notional = (price, qty) => Number((big(price) * big(qty)) / big(SCALE));
@@ -1008,4 +1053,7 @@ footer{background:var(--panel);border-top:1px solid var(--border);display:flex;f
         const id = m.inst.id;
         if (d.e === 'aggTrade') { m.last = +d.p; this.vol[id] += +d.q; this.lastTrade[id] = Date.now(); }
         else if (d.e === '24hrMiniTicker') { const o = +d.o; if (o > 0) this.change[id] = ((+d.c - o) / o) * 100; if (!this.lastTrade[id]) m.last = +d.c; }
-        else if (d.b !== undefined && d.a !== unde
+        else if (d.b !== undefined && d.a !== undefined) this.book[id] = { bid: +d.b, ask: +d.a };
+      };
+      ws.onclose = () => { if (!this.closed) this.reconnect = setTimeout(() => this.openStream(), 3000); };
+      ws.onerror = () => { try { ws.close(); } c
